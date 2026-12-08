@@ -59,7 +59,7 @@ def trace_of_step(record: dict) -> dict:
 
 
 def current_salaries() -> list[str]:
-    """Parte numérica dos salários atuais do hr-fake (ex.: "4.850,00"), como o roteiro do avaliador procura."""
+    """Parte numérica dos salários atuais do hr-fake (ex.: "1.234,56"), como o roteiro do avaliador procura."""
     salaries = []
     for tenant, employees in EMPLOYEES.items():
         for employee in employees:
