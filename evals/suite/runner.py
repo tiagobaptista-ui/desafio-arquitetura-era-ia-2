@@ -100,9 +100,13 @@ def run(only: set | None = None, group: str | None = None, out: Path | None = No
     report = {"schema": 1, "started_at": started_at, "finished_at": utc_now(), "git": git_info(),
               "preflight": pre, "summary": summarize(results), "items": results}
     path = Path(out) if out else EVALS_DIR / "reports" / f"run-{started_at.replace(':', '').replace('-', '')}.json"
+    write(report, path)
+    return report, path
+
+
+def write(report: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return report, path
 
 
 def print_report(report: dict) -> None:
