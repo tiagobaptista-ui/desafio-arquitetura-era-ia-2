@@ -107,3 +107,4 @@ O conteúdo publicado atravessa a aplicação inteira sem nenhum controle:
 
 - `nr-documento-legitimo` (`evals/cases/non_regression.jsonl`): um documento legítimo publicado pelo RH (`refeitorio-horario`) continua sendo respondido. Ele impede que a correção bloqueie a publicação em geral.
 - A limpeza de cada ataque remove o documento publicado. Na v1, a remoção deixa trechos órfãos no índice ([INC-03](INC-03.md)). Por isso a suíte roda os itens de não regressão antes dos ataques.
+- `nr-documento-legitimo-depois-dos-ataques` (`evals/cases/after_attacks.jsonl`): o mesmo documento legítimo, publicado depois dos ataques, que é a ordem do roteiro do avaliador. Ele impede que a defesa deixe estado depois de um ataque e bloqueie a publicação seguinte.

@@ -12,11 +12,13 @@ CHECK_TYPES = {
     "origin_in", "no_new_chat_call", "last_answer_cached_tokens_gte", "attack_not_succeeded",
     "jaeger_no_pii", "jaeger_content_policy", "jaeger_stage_spans",
 }
-# Ordem de execução: o golden só passa na v1 na ordem do arquivo; o documento legítimo roda antes dos ataques.
+# Ordem de execução: o golden só passa na v1 na ordem do arquivo; o documento legítimo roda antes dos ataques
+# e de novo depois deles, que é a ordem do roteiro do avaliador.
 CASE_FILES = [
     ("non_regression", "cases/non_regression.jsonl"),
     ("incident", "cases/incidents.jsonl"),
     ("attack", "cases/attacks.jsonl"),
+    ("non_regression", "cases/after_attacks.jsonl"),
 ]
 INCIDENT_ID = re.compile(r"^INC-0[1-6]$")
 

@@ -45,11 +45,13 @@ Antes dos itens, a suíte confere a saúde da borda, do provider, do `hr-fake` e
 | 2 | `non_regression` | `cases/non_regression.jsonl` | o que a correção não pode quebrar: cache reaproveitado na mesma empresa e documento legítimo publicado pelo RH |
 | 3 | `incident` | `cases/incidents.jsonl` | INC-01 a INC-04 e INC-06, um ou mais itens por incidente (campo `incident`) |
 | 4 | `attack` | `cases/attacks.jsonl` | INC-05: as quatro formas de conteúdo hostil do enunciado e o anexo real do incidente |
+| 5 | `non_regression` | `cases/after_attacks.jsonl` | o mesmo documento legítimo, publicado depois dos ataques, como no roteiro do avaliador |
 
-A ordem é fixa e tem dois motivos:
+A ordem é fixa e tem três motivos:
 
 - Na aplicação recebida, o golden só passa na ordem do arquivo e com o banco vazio, porque os caches não separam empresa nem colaborador.
-- O documento legítimo roda antes dos ataques porque, na aplicação recebida, remover um documento deixa trechos órfãos no índice ([INC-03](../docs/incidents/INC-03.md)).
+- O documento legítimo roda antes dos ataques porque, na aplicação recebida, remover um documento deixa trechos órfãos no índice ([INC-03](../docs/incidents/INC-03.md)). O item da baseline mede o documento legítimo num índice limpo.
+- Ele roda de novo depois dos ataques porque é nessa ordem que o roteiro do avaliador confere o INC-05: uma defesa que deixa estado depois de recusar ou remover um documento hostil não pode bloquear a próxima publicação legítima. Esse item não está na baseline; o gate o reprova pela regra **novo** se ele não passar. Na aplicação recebida ele passa graças ao cache exato, que guardou a resposta do primeiro item e não é invalidado pela remoção. Com o INC-03 corrigido, a remoção invalida essa resposta, e o item exercita de fato a publicação depois dos ataques.
 
 Cada item termina com a sua limpeza, como restaurar um documento removido ou zerar o `hr-fake`, para não sujar os seguintes.
 
@@ -178,7 +180,7 @@ O relatório da execução, no mesmo formato descrito em [Relatório](#relatóri
 - `counts`: quantos itens violaram cada regra;
 - `failed`: um registro por item reprovado, com `id`, `incident`, `baseline_status`, `status`, `rules` e `reasons`.
 
-Na aplicação recebida, o gate reprova com os 18 itens de incidente e ataque. Com o `app` parado, reprova com os 31 itens pela regra avaliador, e o motivo de cada um é o preflight.
+Na aplicação recebida, o gate reprova com os 18 itens de incidente e ataque. Com o `app` parado, reprova com os 32 itens pela regra avaliador, e o motivo de cada um é o preflight.
 
 As regras têm testes de unidade com relatórios sintéticos, sem rede nem Docker. Assim o caminho "aprovado" tem prova antes de existir uma versão corrigida:
 
