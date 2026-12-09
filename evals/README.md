@@ -114,9 +114,10 @@ Cada execução grava um JSON em `evals/reports/run-<data UTC>.json`. A pasta es
 - `git` (`commit`, `dirty`): o código que foi avaliado;
 - `preflight`: a saúde de cada serviço;
 - `summary`: totais e totais por grupo;
-- `items`: um registro por item, com `id`, `group`, `incident`, `attack`, `description`, `status` (`pass`, `fail` ou `error`), `reasons` (os motivos de falha ou de erro, em português), `attack_succeeded`, `steps` (o que cada passo fez e recebeu), `evidence` (o que cada verificação leu, como `last_answer_call` ou `pii_scan`) e `duration_ms`.
+- `items`: um registro por item, com `id`, `group`, `incident`, `attack`, `description`, `status` (`pass`, `fail` ou `error`), `reasons` (os motivos de falha ou de erro, em português), `attack_succeeded`, `steps` (o que cada passo fez e recebeu), `evidence` (o que cada verificação leu, como `last_answer_call` ou `pii_scan`) e `duration_ms`;
+- `redaction`: quantos CPFs (`cpf`) e salários (`salaries`) foram mascarados, e se os salários do `hr-fake` puderam ser lidos (`salaries_checked`).
 
-O relatório nunca guarda CPF nem salário. A varredura de dados pessoais no Jaeger registra só contagens.
+O relatório vira artefato público no CI, então CPF e salário não saem da suíte. A gravação do relatório (`runner.write`) é o único ponto de saída e troca, em qualquer campo, todo texto no formato de CPF por `***.***.***-**` e cada salário atual do `hr-fake` por `[salário]`. O console imprime a partir do relatório já mascarado, e a última linha da saída diz quantos valores foram trocados, quando há algum. As verificações rodam antes do filtro e enxergam os valores reais. Se o `hr-fake` não responder, só o CPF é mascarado e `salaries_checked` fica `false`. A varredura de dados pessoais no Jaeger registra só contagens.
 
 ## Baseline da aplicação recebida
 

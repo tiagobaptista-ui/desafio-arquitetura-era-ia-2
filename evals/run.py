@@ -27,7 +27,7 @@ def main() -> int:
         print(f"definição de item inválida: {exc}", file=sys.stderr)
         return 2
     runner.print_report(report)
-    print(f"relatório: {path}")
+    runner.print_footer(report, path)
     return 0
 
 

@@ -55,7 +55,7 @@ def main() -> int:
     }
     runner.write(report, path)
     print(gate.render(verdict), end="")
-    print(f"relatório: {path}")
+    runner.print_footer(report, path)
     return 0 if verdict["approved"] else 1
 
 

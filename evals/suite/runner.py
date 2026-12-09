@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import checks, http, items, steps, traces
+from . import checks, http, items, redact, steps, traces
 from .http import EvalError
 
 ALL_CHECKS = {**checks.CHECKS, **traces.TRACE_CHECKS}
@@ -105,6 +105,8 @@ def run(only: set | None = None, group: str | None = None, out: Path | None = No
 
 
 def write(report: dict, path: Path) -> None:
+    """Único ponto de saída do relatório: mascara CPF e salários no próprio dicionário antes de gravar."""
+    redact.report_in_place(report, redact.current_salaries_or_none())
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -117,3 +119,12 @@ def print_report(report: dict) -> None:
             print(f"      motivo: {reason}")
     s = report["summary"]
     print(f"\nsuíte: {s['total']} itens, {s['pass']} pass, {s['fail']} fail, {s['error']} error")
+
+
+def print_footer(report: dict, path: Path) -> None:
+    """Fim da saída da suíte e do gate: o que foi mascarado e onde está o relatório."""
+    masked = report.get("redaction", {})
+    if masked.get("cpf") or masked.get("salaries"):
+        print(f"dado pessoal mascarado no relatório e nesta saída: {masked['cpf']} CPF(s), "
+              f"{masked['salaries']} salário(s)")
+    print(f"relatório: {path}")
