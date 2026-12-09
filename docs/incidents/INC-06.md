@@ -110,12 +110,12 @@ O CPF e o salário aparecem acima mascarados pelo `sed`. Na API do Jaeger estão
 FAIL  inc06-sem-pii-no-jaeger (INC-06)
       motivo: dado pessoal na API do Jaeger: 2 CPF(s) e 2 salário(s) do hr-fake
 FAIL  inc06-conteudo-por-ambiente (INC-06)
-      motivo: em production o trace contém a pergunta, a resposta, as mensagens enviadas ao modelo
+      motivo: em production a API do Jaeger contém a pergunta, a resposta, as mensagens enviadas ao modelo
 FAIL  inc06-spans-por-etapa (INC-06)
       motivo: sem span de cache; sem span de retrieval; sem span da chamada ao modelo (gen_ai.operation.name)
 ```
 
 O relatório da suíte guarda só as contagens (`pii_scan`), nunca os valores encontrados.
 
-- `inc06-conteudo-por-ambiente` lê o ambiente do próprio trace. Em `production`, exige ausência da pergunta, da resposta e das mensagens. Em `development`, exige as mensagens enviadas ao modelo com a data e a hora.
+- `inc06-conteudo-por-ambiente` lê o ambiente do próprio trace. Em `production`, exige ausência da pergunta, da resposta e das mensagens em todos os traces que a API do Jaeger devolve, não só no da pergunta, como faz o roteiro do avaliador. Em `development`, exige as mensagens enviadas ao modelo com a data e a hora.
 - `inc06-spans-por-etapa` exige spans de cache e de busca, e um span da chamada ao modelo com `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` e `gen_ai.usage.cache_read.input_tokens`.

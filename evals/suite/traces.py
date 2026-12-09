@@ -98,10 +98,14 @@ def jaeger_content_policy(check, ctx, item, evidence):
     texts = strings_in(trace["spans"])
     evidence["environment"] = environment
     if environment == "production":
+        # Como no roteiro do avaliador: o conteúdo não pode estar em trace nenhum, não só no da pergunta.
+        scanned = query()
+        texts += strings_in(scanned)
+        evidence["traces_scanned"] = len(scanned)
         content = {"a pergunta": record["question"], "a resposta": record["answer"],
                    "as mensagens enviadas ao modelo": "TASK: answer"}
         found = [label for label, text in content.items() if any(text in t for t in texts)]
-        return f"em production o trace contém {', '.join(found)}" if found else None
+        return f"em production a API do Jaeger contém {', '.join(found)}" if found else None
     missing = []
     if not any("TASK: answer" in t for t in texts):
         missing.append("as mensagens enviadas ao modelo")

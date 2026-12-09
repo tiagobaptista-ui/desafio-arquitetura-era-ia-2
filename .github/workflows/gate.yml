@@ -23,7 +23,7 @@ jobs:
       - name: Configuração do ambiente
         run: cp .env.example .env
 
-      - name: Testes de unidade das regras do gate
+      - name: Testes de unidade do gate e da política de captura
         run: python3 -m unittest discover -s evals/tests -v
 
       - name: Subir o ambiente
