@@ -200,4 +200,4 @@ O workflow [`.github/workflows/gate.yml`](../.github/workflows/gate.yml) roda em
 3. `docker compose up -d --build --wait`;
 4. `python3 evals/gate.py --out evals/reports/gate.json`.
 
-O job falha quando o gate reprova. O relatório é publicado como artefato `gate-report` em toda execução, os logs do compose aparecem quando o job falha, e o ambiente é derrubado no fim.
+O job falha quando o gate reprova. O relatório é publicado como artefato `gate-report` em toda execução e fica disponível por 30 dias; os logs do compose aparecem quando o job falha, e o ambiente é derrubado no fim. O workflow só tem permissão de leitura, e o checkout não deixa a credencial do GitHub gravada no clone (`persist-credentials: false`).
