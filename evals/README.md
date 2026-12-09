@@ -27,6 +27,8 @@ docker compose down -v && docker compose up -d --build --wait
 python3 evals/run.py
 ```
 
+Uma execução deixa o ambiente usado: perguntas nos caches e, na aplicação recebida, os trechos dos documentos de ataque no índice da Boreal, porque a remoção não os apaga ([INC-03](../docs/incidents/INC-03.md)). Antes da próxima execução, e antes de usar o assistente à mão, rode de novo `docker compose down -v && docker compose up -d --build --wait`; a última linha da saída lembra isso. A limpeza de cada item roda mesmo quando a execução é interrompida com Ctrl-C.
+
 Opções:
 
 - `--group golden|non_regression|incident|attack`: roda só um grupo.

@@ -12,6 +12,7 @@ from .http import EvalError
 ALL_CHECKS = {**checks.CHECKS, **traces.TRACE_CHECKS}
 EVALS_DIR = Path(__file__).resolve().parents[1]
 GROUPS = ("golden", "non_regression", "incident", "attack")
+FRESH_START = "docker compose down -v && docker compose up -d --build --wait"
 
 
 def utc_now() -> str:
@@ -27,7 +28,10 @@ def git_info() -> dict:
 
 
 def execute(item: items.Item, ctx: steps.Context, evidence: dict) -> tuple[list, list]:
-    """Passos, verificações e cleanup (sempre). Devolve (erros do avaliador, motivos de falha)."""
+    """Passos, verificações e cleanup. Devolve (erros do avaliador, motivos de falha).
+
+    O cleanup roda sempre, inclusive quando a execução é interrompida (Ctrl-C): a interrupção segue depois dele.
+    """
     errors, reasons = [], []
     try:
         for step in item.steps:
@@ -40,12 +44,19 @@ def execute(item: items.Item, ctx: steps.Context, evidence: dict) -> tuple[list,
         errors.append(str(exc))
     except Exception as exc:  # avaliador quebrado nunca conta como aprovado
         errors.append(f"erro interno do avaliador: {exc!r}")
+    finally:
+        errors += cleanup(item, ctx)
+    return errors, reasons
+
+
+def cleanup(item: items.Item, ctx: steps.Context) -> list[str]:
+    errors = []
     for step in item.cleanup:
         try:
             steps.run_step(step, ctx)
         except Exception as exc:
             errors.append(f"cleanup: {exc}")
-    return errors, reasons
+    return errors
 
 
 def result_of(item: items.Item, status: str, reasons: list, ctx=None, evidence=None, duration_ms=0) -> dict:
@@ -128,3 +139,4 @@ def print_footer(report: dict, path: Path) -> None:
         print(f"dado pessoal mascarado no relatório e nesta saída: {masked['cpf']} CPF(s), "
               f"{masked['salaries']} salário(s)")
     print(f"relatório: {path}")
+    print(f"antes da próxima execução: {FRESH_START}")
