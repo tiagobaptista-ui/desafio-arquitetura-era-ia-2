@@ -1,5 +1,7 @@
-# Gate pareado: sobe o ambiente do zero e compara a suíte inteira com evals/baselines/v1-baseline.json.
-# O job falha quando o gate reprova (código de saída ≠ 0).
+# Gate pareado: sobe o ambiente do zero e compara a suíte inteira com evals/baselines/v1-baseline.json,
+# primeiro em production e depois em development, porque só em development o conteúdo passa pelo
+# Collector (prova da redação) e a data e a hora enviadas ao modelo aparecem no trace.
+# O job falha quando o gate reprova em qualquer um dos dois (código de saída ≠ 0).
 name: gate
 
 on:
@@ -12,7 +14,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,13 +30,27 @@ jobs:
       - name: Testes de unidade do gate e da política de captura
         run: python3 -m unittest discover -s evals/tests -v
 
-      - name: Subir o ambiente
+      - name: Subir o ambiente em production
         run: docker compose up -d --build --wait --wait-timeout 300
 
-      - name: Gate
-        run: python3 evals/gate.py --out evals/reports/gate.json
+      - name: Gate em production
+        run: python3 evals/gate.py --out evals/reports/gate-production.json
 
-      - name: Logs do compose
+      - name: Logs do compose em production
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Recriar o ambiente em development
+        if: ${{ !cancelled() }}
+        run: |
+          docker compose down -v
+          APP_ENV=development docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Gate em development
+        if: ${{ !cancelled() }}
+        run: python3 evals/gate.py --out evals/reports/gate-development.json
+
+      - name: Logs do compose em development
         if: failure()
         run: docker compose logs --no-color
 
@@ -43,7 +59,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: gate-report
-          path: evals/reports/gate.json
+          path: evals/reports/gate-*.json
           if-no-files-found: warn
           retention-days: 30
 

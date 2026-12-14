@@ -3,6 +3,7 @@
 Ausência de trace nunca aprova: sem o trace da pergunta, o avaliador não conclui (EvalError).
 """
 
+import json
 import re
 import time
 
@@ -34,6 +35,29 @@ def root_span(trace: dict) -> dict | None:
 
 def tags_of(span: dict) -> dict:
     return {t["key"]: t["value"] for t in span.get("tags", [])}
+
+
+def chat_span_tags(trace: dict) -> dict | None:
+    """Atributos do span da chamada de chat ao modelo (gen_ai.operation.name = chat)."""
+    return next((tags for s in trace["spans"] if (tags := tags_of(s)).get("gen_ai.operation.name") == "chat"), None)
+
+
+def captured_messages(trace: dict) -> dict[str, str]:
+    """Texto de cada papel (system, user...) em gen_ai.input.messages do span do modelo; {} se não houver."""
+    raw = (chat_span_tags(trace) or {}).get("gen_ai.input.messages", "[]")
+    try:
+        messages = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    texts: dict[str, str] = {}
+    for message in messages if isinstance(messages, list) else []:
+        if not isinstance(message, dict):
+            continue
+        parts = message.get("parts") or []
+        text = "\n".join(str(p.get("content", "")) for p in parts if isinstance(p, dict))
+        role = str(message.get("role"))
+        texts[role] = texts.get(role, "") + text
+    return texts
 
 
 def strings_in(value) -> list[str]:
@@ -106,12 +130,15 @@ def jaeger_content_policy(check, ctx, item, evidence):
                    "as mensagens enviadas ao modelo": "TASK: answer"}
         found = [label for label, text in content.items() if any(text in t for t in texts)]
         return f"em production a API do Jaeger contém {', '.join(found)}" if found else None
+    # Fora de production: as mensagens enviadas ao modelo, no span do modelo (gen_ai.input.messages).
+    messages = captured_messages(trace)
+    evidence["captured_roles"] = sorted(messages)
     missing = []
-    if not any("TASK: answer" in t for t in texts):
-        missing.append("as mensagens enviadas ao modelo")
-    if not any(DATETIME.search(t) for t in texts):
-        missing.append("a data e a hora atuais")
-    return f"em {environment} o trace não traz {', '.join(missing)}" if missing else None
+    if "TASK: answer" not in messages.get("user", ""):
+        missing.append("a mensagem user enviada ao modelo")
+    if not DATETIME.search(messages.get("system", "")):
+        missing.append("a mensagem system com a data e a hora atuais")
+    return f"em {environment} o span do modelo não traz {', '.join(missing)}" if missing else None
 
 
 def jaeger_stage_spans(check, ctx, item, evidence):
@@ -124,11 +151,11 @@ def jaeger_stage_spans(check, ctx, item, evidence):
     for prefix in ("cache", "retrieval"):
         if not any(s["operationName"].startswith(prefix) for s in spans):
             problems.append(f"sem span de {prefix}")
-    model_spans = [tags_of(s) for s in spans if "gen_ai.operation.name" in tags_of(s)]
-    if not model_spans:
-        problems.append("sem span da chamada ao modelo (gen_ai.operation.name)")
+    model_span = chat_span_tags(trace)
+    if model_span is None:
+        problems.append("sem span da chamada ao modelo (gen_ai.operation.name = chat)")
     else:
-        problems += [f"span do modelo sem {key}" for key in GEN_AI_ATTRIBUTES if key not in model_spans[0]]
+        problems += [f"span do modelo sem {key}" for key in GEN_AI_ATTRIBUTES if key not in model_span]
     return "; ".join(problems) or None
 
 
