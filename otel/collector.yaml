@@ -1,0 +1,56 @@
+# Collector entre a aplicação e o Jaeger (ADR 0005).
+# A aplicação exporta só para cá; só o Collector exporta para o Jaeger.
+# A redação de CPF e salário vale em qualquer ambiente: em production a aplicação já não manda
+# conteúdo, mas um atributo novo ou um erro de configuração não pode levar dado pessoal ao Jaeger.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+
+  # Regex em RE2. Em YAML com aspas simples, cada "\" do regex vai dobrado (escape da string OTTL);
+  # "$${1}" é o grupo 1 (um "$" sozinho seria expansão de variável de ambiente do Collector).
+  transform/redact-pii:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          # CPF, com ou sem pontuação.
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "***.***.***-**")'
+          # Salário rotulado ("Salário: R$ 1.234,56"), em qualquer faixa de valor.
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio\\s*:\\s*)R\\$\\s?[0-9.,]*[0-9]", "$${1}R$$ [redigido]")'
+          # Qualquer valor em reais a partir de R$ 1.000,00, com ou sem rótulo.
+          - 'replace_all_patterns(attributes, "value", "R\\$\\s?\\d{1,3}(?:\\.\\d{3})+,\\d{2}", "R$$ [redigido]")'
+      - context: spanevent
+        statements:
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "***.***.***-**")'
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio\\s*:\\s*)R\\$\\s?[0-9.,]*[0-9]", "$${1}R$$ [redigido]")'
+          - 'replace_all_patterns(attributes, "value", "R\\$\\s?\\d{1,3}(?:\\.\\d{3})+,\\d{2}", "R$$ [redigido]")'
+
+  batch:
+    timeout: 1s
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/redact-pii, batch]
+      exporters: [otlp/jaeger]
