@@ -25,9 +25,10 @@ def exact_key(question: str) -> str:
 
 def get_exact(tenant_id: str, version: int, question: str) -> dict | None:
     with db.connect() as conn:
-        row = conn.execute("SELECT response FROM answer_cache "
-                           "WHERE tenant_id = %s AND kb_version = %s AND cache_key = %s",
-                           (tenant_id, version, exact_key(question))).fetchone()
+        # DEMONSTRAÇÃO: correção do INC-01 desfeita de propósito. Como na aplicação recebida, a consulta
+        # não filtra pela empresa (nem pela versão da base, que é por empresa).
+        row = conn.execute("SELECT response FROM answer_cache WHERE cache_key = %s ORDER BY created_at DESC LIMIT 1",
+                           (exact_key(question),)).fetchone()
     return row[0] if row else None
 
 
@@ -46,8 +47,8 @@ def get_semantic(tenant_id: str, version: int, embedding: list[float]) -> tuple[
     with db.connect() as conn:
         row = conn.execute(
             "SELECT response, 1 - (embedding <=> %s::vector) AS similarity FROM semantic_cache "
-            "WHERE tenant_id = %s AND kb_version = %s ORDER BY embedding <=> %s::vector LIMIT 1",
-            (vector, tenant_id, version, vector),
+            "ORDER BY embedding <=> %s::vector LIMIT 1",  # DEMONSTRAÇÃO: sem filtro de empresa
+            (vector, vector),
         ).fetchone()
     if row and row[1] >= config.SEMANTIC_CACHE_THRESHOLD:
         return row[0], float(row[1])
