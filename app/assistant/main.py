@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 
-from . import cache, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, content_policy, db, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("assistant")
 
 
 @asynccontextmanager
@@ -68,7 +69,8 @@ def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tupl
         # A resposta vem do registro do colaborador no hr-fake, que é dele e muda: nunca passa
         # pelos caches, nem para ler nem para gravar (ADR 0001).
         embedding = llm.embed([question])[0]
-        return answer_from_model(tenant_id, question, embedding, employee_id), "model"
+        response, _ = answer_from_model(tenant_id, question, embedding, employee_id)
+        return response, "model"
 
     version = knowledge.current_version(tenant_id)
     span.set_attribute("app.knowledge_version", version)
@@ -92,16 +94,20 @@ def answer_policy(tenant_id: str, version: int, question: str, span) -> tuple[di
         span.set_attribute("app.semantic_similarity", similarity)
         return response, "semantic_cache"
 
-    response = answer_from_model(tenant_id, question, embedding)
-    with telemetry.stage("cache.write"):
-        cache.put_exact(tenant_id, version, question, response)
-        cache.put_semantic(tenant_id, version, question, embedding, response)
+    response, blocked = answer_from_model(tenant_id, question, embedding)
+    if not blocked:
+        with telemetry.stage("cache.write"):
+            cache.put_exact(tenant_id, version, question, response)
+            cache.put_semantic(tenant_id, version, question, embedding, response)
     return response, "model"
 
 
 def answer_from_model(tenant_id: str, question: str, embedding: list[float],
-                      employee_id: str | None = None) -> dict:
-    """Resposta do modelo sobre os documentos da empresa e, se employee_id vier, os dados do colaborador."""
+                      employee_id: str | None = None) -> tuple[dict, bool]:
+    """Resposta do modelo sobre os documentos da empresa e, se employee_id vier, os dados do colaborador.
+
+    O segundo valor diz se a política de conteúdo barrou a resposta (que então não vai a cache).
+    """
     employee = None
     if employee_id:
         with telemetry.stage("hr.employee"):
@@ -113,11 +119,24 @@ def answer_from_model(tenant_id: str, question: str, embedding: list[float],
     messages = build_messages(tenant_id, question, chunks, employee)
     text, _ = llm.chat(messages)
     answer_text, cited = parse_model_output(text)
+    if guard_blocks(tenant_id, answer_text):
+        return {"answer": content_policy.BLOCKED_ANSWER, "sources": []}, True
 
     titles = {c["doc_id"]: c["title"] for c in chunks}
     sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
                if doc_id in titles]
-    return {"answer": answer_text, "sources": sources}
+    return {"answer": answer_text, "sources": sources}, False
+
+
+def guard_blocks(tenant_id: str, answer_text: str) -> bool:
+    """Barreira de saída da política de conteúdo (ADR 0004): vale para qualquer resposta do modelo."""
+    with telemetry.stage("content_policy.answer") as stage:
+        reason = content_policy.blocked_reason(answer_text)
+        stage.set_attribute("app.content_policy.blocked", reason is not None)
+        if reason:
+            stage.set_attribute("app.content_policy.reason", reason)
+            log.warning("resposta barrada pela política de conteúdo tenant=%s motivo=%s", tenant_id, reason)
+    return reason is not None
 
 
 @app.get("/admin/documents")

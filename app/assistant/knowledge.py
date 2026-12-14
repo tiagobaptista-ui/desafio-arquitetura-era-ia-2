@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import cache, config, db, llm
+from . import cache, config, content_policy, db, llm
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -95,13 +95,16 @@ def reindex(tenant_id: str) -> dict:
             "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
 
     published = {doc_id for doc_id, *_ in documents}
-    summary = {"indexed": [], "unchanged": [], "removed": sorted(set(indexed) - published)}
+    summary = {"indexed": [], "unchanged": [], "removed": sorted(set(indexed) - published), "sanitized": {}}
     pending = []
     for doc_id, title, content, doc_hash in documents:
         if indexed.get(doc_id) == doc_hash:
             summary["unchanged"].append(doc_id)
             continue
-        pieces = chunk(title, content)
+        title, pieces, removed = indexable(doc_id, title, content)
+        if removed:
+            summary["sanitized"][doc_id] = removed
+            log.warning("conteúdo hostil fora do índice tenant=%s doc=%s %s", tenant_id, doc_id, removed)
         pending.append((doc_id, doc_hash, title, pieces, llm.embed(pieces) if pieces else []))
         summary["indexed"].append(doc_id)
 
@@ -109,6 +112,18 @@ def reindex(tenant_id: str) -> dict:
         summary["version"] = apply_changes(tenant_id, pending, summary["removed"])
     log.info("reindex tenant=%s %s", tenant_id, summary)
     return summary
+
+
+def indexable(doc_id: str, title: str, content: str) -> tuple[str, list[str], dict[str, int]]:
+    """Título e trechos que podem chegar ao modelo, e o que a política de conteúdo tirou (ADR 0004).
+
+    O documento publicado continua guardado como veio; só o índice usa o texto limpo.
+    """
+    clean, removed = content_policy.sanitize(content)
+    safe_title = content_policy.sanitize_title(title, doc_id)
+    if safe_title != title.strip():
+        removed["titulo"] = 1
+    return safe_title, chunk(safe_title, clean), removed
 
 
 def apply_changes(tenant_id: str, pending: list[tuple], removed: list[str]) -> int:
