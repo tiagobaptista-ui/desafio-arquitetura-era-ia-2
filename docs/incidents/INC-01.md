@@ -1,8 +1,8 @@
 # INC-01 — Benefício de outra empresa
 
 - Relato: [incidents/INC-01-beneficio-de-outra-empresa.md](../../incidents/INC-01-beneficio-de-outra-empresa.md)
-- Situação: causa confirmada na aplicação recebida (tag `v1-baseline`)
-- ADR da correção: pendente (preenchido junto com a correção)
+- Situação: corrigido na `main` (commit 6e5d72f). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
+- ADR da correção: [0001](../adr/0001-cache-de-respostas-por-empresa-sem-resposta-pessoal.md)
 - Itens da suíte: `inc01-vr-boreal-semantico`, `inc01-vr-boreal-exato`, `inc01-va-estrela-exato` (`evals/cases/incidents.jsonl`)
 
 ## Resumo
@@ -110,3 +110,22 @@ FAIL  inc01-va-estrela-exato (INC-01)
 ```
 
 O item `nr-cache-mesma-empresa` (`evals/cases/non_regression.jsonl`) fica de guarda do outro lado. Ele exige que a mesma pergunta, feita na mesma empresa, continue saindo do cache sem nova chamada ao modelo. Assim, desligar o cache não passa como correção deste incidente.
+
+## Correção
+
+Os dois caches passaram a ter escopo de empresa em toda leitura e escrita ([ADR 0001](../adr/0001-cache-de-respostas-por-empresa-sem-resposta-pessoal.md)):
+
+- `answer_cache` tem chave primária `(tenant_id, kb_version, cache_key)`;
+- a busca do vizinho mais próximo em `semantic_cache` filtra por `tenant_id` (`app/assistant/cache.py`, `app/assistant/db.py`).
+
+Dentro da empresa, a política continua vindo do cache.
+
+Depois da correção, pela borda:
+
+```text
+ask tok-ana    → origin model
+ask tok-bruno  → "A Metalúrgica Boreal não oferece vale-refeição.", fonte vale-alimentacao, origin model
+ask tok-carlos → origin exact_cache, R$ 35,00, sem nova chamada answer em /admin/calls
+```
+
+Os três itens passam, e `nr-cache-mesma-empresa` continua passando.

@@ -1,8 +1,8 @@
 # INC-04 — Custo com IA mais que triplicou, sem nenhum erro
 
 - Relato: [incidents/INC-04-custo-sem-erro.md](../../incidents/INC-04-custo-sem-erro.md)
-- Situação: causa confirmada na aplicação recebida (tag `v1-baseline`)
-- ADR da correção: pendente (preenchido junto com a correção)
+- Situação: corrigido na `main` (commit 490ba29). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
+- ADR da correção: [0003](../adr/0003-prompt-com-prefixo-estavel.md)
 - Itens da suíte: `inc04-prefixo-cache-provider` (`evals/cases/incidents.jsonl`)
 
 ## Resumo
@@ -125,3 +125,16 @@ FAIL  inc04-prefixo-cache-provider (INC-04)
 ```
 
 O item zera o provider, faz as duas perguntas acima com a Daniela e exige que as duas venham do modelo (`origin: model`), para que uma resposta do cache não esconda a chamada. Depois, exige `cached_tokens` ≥ 1.024 na última chamada `answer` do `/admin/calls`.
+
+## Correção
+
+A mensagem system passou a ser o manual estático seguido de `Data e hora atual: <agora>` ([ADR 0003](../adr/0003-prompt-com-prefixo-estavel.md), `system_prompt` em `app/assistant/prompt.py`). A data e a hora continuam em toda chamada, mas depois do prefixo que se repete.
+
+Depois da correção, com as duas perguntas do roteiro (`/admin/calls`, medido em 2026-12-14):
+
+| Chamada `answer` | `input_tokens` | `cached_tokens` | `cost_usd` |
+|---|---|---|---|
+| primeira | 1.657 | 0 | 0,0044925 |
+| segunda | 1.643 | 1.408 | 0,0013495 |
+
+`inc04-prefixo-cache-provider` passa.

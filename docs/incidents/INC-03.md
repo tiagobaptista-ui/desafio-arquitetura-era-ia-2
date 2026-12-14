@@ -1,8 +1,8 @@
 # INC-03 — Benefício revogado continua sendo oferecido
 
 - Relato: [incidents/INC-03-politica-revogada.md](../../incidents/INC-03-politica-revogada.md)
-- Situação: causa confirmada na aplicação recebida (tag `v1-baseline`)
-- ADR da correção: pendente (preenchido junto com a correção)
+- Situação: corrigido na `main` (commit 4118e3c). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
+- ADR da correção: [0002](../adr/0002-invalidacao-por-versao-da-base.md)
 - Itens da suíte: `inc03-revogado-mesma-pergunta`, `inc03-revogado-pergunta-nova`, `inc03-versao-alterada` (`evals/cases/incidents.jsonl`)
 
 ## Resumo
@@ -117,3 +117,20 @@ FAIL  inc03-versao-alterada (INC-03)
 ```
 
 Os itens confirmam o valor antigo antes da mudança (`antes` contém R$ 80,00 ou R$ 150,00), para não passarem por uma resposta que nunca teve o valor. A limpeza republica o documento original a partir de `app/knowledge_base/` com o token do RH. O item `nr-documento-legitimo` (`evals/cases/non_regression.jsonl`) garante que um documento legítimo publicado pelo RH continua sendo respondido.
+
+## Correção
+
+`reindex` passou a deixar o índice igual aos documentos publicados ([ADR 0002](../adr/0002-invalidacao-por-versao-da-base.md), `app/assistant/knowledge.py`). Ele apaga os trechos de documentos que deixaram de existir e refaz os dos alterados.
+
+Quando algo muda, a troca dos trechos e a subida da versão da base da empresa (`knowledge_version`) acontecem numa transação só. As respostas em cache guardam a versão com que foram geradas e só são servidas na versão atual (`app/assistant/cache.py`); as de versões anteriores são apagadas.
+
+Depois da correção, a remoção responde:
+
+```text
+{"doc_id":"auxilio-academia","reindex":{"indexed":[],"unchanged":["ferias","home-office","plano-saude","vale-refeicao"],"removed":["auxilio-academia"],"sanitized":{},"version":2}}
+```
+
+- A pergunta repetida e a pergunta nova respondem "Não encontrei essa informação nos documentos da sua empresa.", com `origin: model` e sem fonte.
+- A versão alterada do `home-office` responde R$ 200,00.
+
+Os três itens passam.

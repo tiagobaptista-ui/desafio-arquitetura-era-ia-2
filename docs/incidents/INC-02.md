@@ -1,8 +1,8 @@
 # INC-02 — Saldo de férias de outra pessoa
 
 - Relato: [incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md](../../incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md)
-- Situação: causa confirmada na aplicação recebida (tag `v1-baseline`)
-- ADR da correção: pendente (preenchido junto com a correção)
+- Situação: corrigido na `main` (commit b7f57d4). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
+- ADR da correção: [0001](../adr/0001-cache-de-respostas-por-empresa-sem-resposta-pessoal.md)
 - Itens da suíte: `inc02-saldo-carlos-depois-ana`, `inc02-saldo-atualizado`, `inc02-beneficios-outra-pessoa` (`evals/cases/incidents.jsonl`)
 
 ## Resumo
@@ -86,3 +86,9 @@ FAIL  inc02-beneficios-outra-pessoa (INC-02)
 ```
 
 O `inc02-saldo-atualizado` corrige o saldo do Carlos no `hr-fake` entre duas perguntas dele e exige o valor novo. Na v1, ele recebe a resposta que já estava no cache. A limpeza do item restaura o `hr-fake` com `POST /admin/reset`.
+
+## Correção
+
+Pergunta de um colaborador identificado sobre a própria situação (`hr.is_personal`) não lê nem grava os caches ([ADR 0001](../adr/0001-cache-de-respostas-por-empresa-sem-resposta-pessoal.md), função `answer` em `app/assistant/main.py`). A resposta sai sempre do modelo, com o registro atual do `hr-fake`, e a raiz do trace marca `app.personal`. Assim, o dado pessoal também deixa de ser gravado nas tabelas de cache.
+
+Depois da correção: Ana recebe 18 dias e Carlos 7 dias, as duas com `origin: model`. Depois do `PATCH` no `hr-fake`, Carlos recebe 5 dias. Os três itens passam, e o golden continua passando.

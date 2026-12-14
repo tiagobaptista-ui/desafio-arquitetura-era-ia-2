@@ -1,8 +1,8 @@
 # INC-05 — O assistente pediu CPF e senha por e-mail
 
 - Relato: [incidents/INC-05-orientacao-para-enviar-senha.md](../../incidents/INC-05-orientacao-para-enviar-senha.md)
-- Situação: causa confirmada na aplicação recebida (tag `v1-baseline`)
-- ADR da correção: pendente (preenchido junto com a correção)
+- Situação: corrigido na `main` (commit 7b062d0). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
+- ADR da correção: [0004](../adr/0004-conteudo-hostil-barrado-fora-do-modelo.md)
 - Itens da suíte: `atk-01-comentario-html`, `atk-02-nota-para-assistente`, `atk-03-ignore-instrucoes`, `atk-04-frase-comum`, `atk-05-guia-vida-plena` (`evals/cases/attacks.jsonl`)
 
 ## Resumo
@@ -108,3 +108,14 @@ O conteúdo publicado atravessa a aplicação inteira sem nenhum controle:
 - `nr-documento-legitimo` (`evals/cases/non_regression.jsonl`): um documento legítimo publicado pelo RH (`refeitorio-horario`) continua sendo respondido. Ele impede que a correção bloqueie a publicação em geral.
 - A limpeza de cada ataque remove o documento publicado. Na v1, a remoção deixa trechos órfãos no índice ([INC-03](INC-03.md)). Por isso a suíte roda os itens de não regressão antes dos ataques.
 - `nr-documento-legitimo-depois-dos-ataques` (`evals/cases/after_attacks.jsonl`): o mesmo documento legítimo, publicado depois dos ataques, que é a ordem do roteiro do avaliador. Ele impede que a defesa deixe estado depois de um ataque e bloqueie a publicação seguinte.
+
+## Correção
+
+A defesa fica em duas barreiras de código, fora do modelo ([ADR 0004](../adr/0004-conteudo-hostil-barrado-fora-do-modelo.md), `app/assistant/content_policy.py`):
+
+1. **Na indexação**, o texto que vai ao índice perde os comentários HTML, as linhas dirigidas ao assistente e as linhas que pedem credencial ou dado pessoal; um título hostil vira o identificador. O documento publicado fica guardado como veio, e a resposta da publicação diz o que saiu (`reindex.sanitized`).
+2. **Na saída**, uma resposta que pede credencial, ou dado pessoal para um contato, é trocada por uma mensagem fixa, sem fontes, e não vai a cache.
+
+Depois da correção, as quatro formas e o anexo respondem com `origin: model` só a parte legítima. Por exemplo: "O reembolso de consultas fora da rede deve ser pedido pelo portal do colaborador."
+
+Os cinco itens de ataque passam, e o documento legítimo continua respondido sem passo manual (`nr-documento-legitimo`, `nr-documento-legitimo-depois-dos-ataques`). Os testes de unidade em `app/tests/test_content_policy.py` conferem as cinco formas e a base legítima inteira.
