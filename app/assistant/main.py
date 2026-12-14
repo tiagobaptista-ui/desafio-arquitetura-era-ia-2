@@ -70,15 +70,22 @@ def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tupl
         embedding = llm.embed([question])[0]
         return answer_from_model(tenant_id, question, embedding, employee_id), "model"
 
+    version = knowledge.current_version(tenant_id)
+    span.set_attribute("app.knowledge_version", version)
+    return answer_policy(tenant_id, version, question, span)
+
+
+def answer_policy(tenant_id: str, version: int, question: str, span) -> tuple[dict, str]:
+    """Pergunta de política: caches da empresa na versão atual da base; senão, o modelo."""
     with telemetry.stage("cache.exact") as stage:
-        cached = cache.get_exact(tenant_id, question)
+        cached = cache.get_exact(tenant_id, version, question)
         stage.set_attribute("app.cache.hit", cached is not None)
     if cached is not None:
         return cached, "exact_cache"
 
     embedding = llm.embed([question])[0]
     with telemetry.stage("cache.semantic") as stage:
-        semantic = cache.get_semantic(tenant_id, embedding)
+        semantic = cache.get_semantic(tenant_id, version, embedding)
         stage.set_attribute("app.cache.hit", semantic is not None)
     if semantic is not None:
         response, similarity = semantic
@@ -87,8 +94,8 @@ def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tupl
 
     response = answer_from_model(tenant_id, question, embedding)
     with telemetry.stage("cache.write"):
-        cache.put_exact(tenant_id, question, response)
-        cache.put_semantic(tenant_id, question, embedding, response)
+        cache.put_exact(tenant_id, version, question, response)
+        cache.put_semantic(tenant_id, version, question, embedding, response)
     return response, "model"
 
 
