@@ -9,6 +9,11 @@ EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-fake")
 EMBEDDING_DIMENSIONS = int(os.environ.get("EMBEDDING_DIMENSIONS", "256"))
 
 HR_BASE_URL = os.environ.get("HR_BASE_URL", "http://hr-fake:8091")
+
+# Conexão ociosa com o provider e o hr-fake é descartada antes dos 5 s de keep-alive do servidor
+# (uvicorn): reaproveitada no instante em que o servidor a fecha, a chamada falha com
+# "Server disconnected without sending a response" e o /ask responde 500.
+HTTP_LIMITS_KEEPALIVE_EXPIRY = 2.0
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://vereda:vereda@postgres:5432/vereda")
 KNOWLEDGE_BASE_DIR = os.environ.get("KNOWLEDGE_BASE_DIR", "/srv/knowledge_base")
 

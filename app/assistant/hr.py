@@ -6,7 +6,8 @@ import httpx
 
 from . import config
 
-_client = httpx.Client(base_url=config.HR_BASE_URL, timeout=5.0)
+_client = httpx.Client(base_url=config.HR_BASE_URL, timeout=5.0,
+                       limits=httpx.Limits(keepalive_expiry=config.HTTP_LIMITS_KEEPALIVE_EXPIRY))
 
 PERSONAL = re.compile(r"\b(eu|meu|minha|meus|minhas)\b", re.IGNORECASE)
 
