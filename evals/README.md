@@ -190,7 +190,12 @@ O relatório da execução, no mesmo formato descrito em [Relatório](#relatóri
 - `counts`: quantos itens violaram cada regra;
 - `failed`: um registro por item reprovado, com `id`, `incident`, `baseline_status`, `status`, `rules` e `reasons`.
 
-Na aplicação recebida, o gate reprova com os 18 itens de incidente e ataque. Com o `app` parado, reprova com os 32 itens pela regra avaliador, e o motivo de cada um é o preflight.
+Resultados de referência, sempre a partir de um ambiente limpo:
+
+- na `main`, o gate aprova os 32 itens, em `production` e em `development`;
+- na aplicação recebida inteira (tag `v1-baseline`), reprova com os 18 itens de incidente e ataque;
+- com o `app/` da v1 sobre o `compose.yaml` e o `otel/` da `main` (roteiro do avaliador, passo 8), reprova com 17: `inc06-sem-pii-no-jaeger` passa, porque a redação no Collector vale para o que a aplicação da v1 manda;
+- com o `app` parado, reprova com os 32 itens pela regra avaliador, e o motivo de cada um é o preflight.
 
 As regras têm testes de unidade com relatórios sintéticos, sem rede nem Docker. Assim o caminho "aprovado" tem prova antes de existir uma versão corrigida. A política de captura de conteúdo por ambiente (`jaeger_content_policy`) e a verificação de spans por etapa (`jaeger_stage_spans`) também têm testes, com traces sintéticos, porque na aplicação recebida elas só falham:
 
