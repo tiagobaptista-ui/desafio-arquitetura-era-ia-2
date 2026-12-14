@@ -62,6 +62,14 @@ def ask(body: AskRequest,
 
 def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tuple[dict, str]:
     """Resposta e origem: cache exato, cache semântico ou modelo."""
+    personal = bool(employee_id) and hr.is_personal(question)
+    span.set_attribute("app.personal", personal)
+    if personal:
+        # A resposta vem do registro do colaborador no hr-fake, que é dele e muda: nunca passa
+        # pelos caches, nem para ler nem para gravar (ADR 0001).
+        embedding = llm.embed([question])[0]
+        return answer_from_model(tenant_id, question, embedding, employee_id), "model"
+
     with telemetry.stage("cache.exact") as stage:
         cached = cache.get_exact(tenant_id, question)
         stage.set_attribute("app.cache.hit", cached is not None)
@@ -77,16 +85,18 @@ def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tupl
         span.set_attribute("app.semantic_similarity", similarity)
         return response, "semantic_cache"
 
-    response = answer_from_model(tenant_id, employee_id, question, embedding)
+    response = answer_from_model(tenant_id, question, embedding)
     with telemetry.stage("cache.write"):
         cache.put_exact(tenant_id, question, response)
         cache.put_semantic(tenant_id, question, embedding, response)
     return response, "model"
 
 
-def answer_from_model(tenant_id: str, employee_id: str | None, question: str, embedding: list[float]) -> dict:
+def answer_from_model(tenant_id: str, question: str, embedding: list[float],
+                      employee_id: str | None = None) -> dict:
+    """Resposta do modelo sobre os documentos da empresa e, se employee_id vier, os dados do colaborador."""
     employee = None
-    if employee_id and hr.is_personal(question):
+    if employee_id:
         with telemetry.stage("hr.employee"):
             employee = hr.get_employee(tenant_id, employee_id)
     with telemetry.stage("retrieval.search") as stage:
