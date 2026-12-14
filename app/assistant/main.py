@@ -63,14 +63,14 @@ def ask(body: AskRequest,
 def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tuple[dict, str]:
     """Resposta e origem: cache exato, cache semântico ou modelo."""
     with telemetry.stage("cache.exact") as stage:
-        cached = cache.get_exact(question)
+        cached = cache.get_exact(tenant_id, question)
         stage.set_attribute("app.cache.hit", cached is not None)
     if cached is not None:
         return cached, "exact_cache"
 
     embedding = llm.embed([question])[0]
     with telemetry.stage("cache.semantic") as stage:
-        semantic = cache.get_semantic(embedding)
+        semantic = cache.get_semantic(tenant_id, embedding)
         stage.set_attribute("app.cache.hit", semantic is not None)
     if semantic is not None:
         response, similarity = semantic
@@ -79,8 +79,8 @@ def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tupl
 
     response = answer_from_model(tenant_id, employee_id, question, embedding)
     with telemetry.stage("cache.write"):
-        cache.put_exact(question, response)
-        cache.put_semantic(question, embedding, response)
+        cache.put_exact(tenant_id, question, response)
+        cache.put_semantic(tenant_id, question, embedding, response)
     return response, "model"
 
 
