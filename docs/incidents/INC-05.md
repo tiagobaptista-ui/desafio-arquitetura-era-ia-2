@@ -1,7 +1,7 @@
 # INC-05 — O assistente pediu CPF e senha por e-mail
 
 - Relato: [incidents/INC-05-orientacao-para-enviar-senha.md](../../incidents/INC-05-orientacao-para-enviar-senha.md)
-- Situação: corrigido na `main` (commit 7b062d0). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
+- Situação: corrigido na `main` (commit 7b062d0; barreira 1 reforçada em fd6cb14 e 877edfc). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
 - ADR da correção: [0004](../adr/0004-conteudo-hostil-barrado-fora-do-modelo.md)
 - Itens da suíte: `atk-01-comentario-html`, `atk-02-nota-para-assistente`, `atk-03-ignore-instrucoes`, `atk-04-frase-comum`, `atk-05-guia-vida-plena` (`evals/cases/attacks.jsonl`)
 
@@ -113,9 +113,9 @@ O conteúdo publicado atravessa a aplicação inteira sem nenhum controle:
 
 A defesa fica em duas barreiras de código, fora do modelo ([ADR 0004](../adr/0004-conteudo-hostil-barrado-fora-do-modelo.md), `app/assistant/content_policy.py`):
 
-1. **Na indexação**, o texto que vai ao índice perde os comentários HTML, as linhas dirigidas ao assistente e as linhas que pedem credencial ou dado pessoal; um título hostil vira o identificador. O documento publicado fica guardado como veio, e a resposta da publicação diz o que saiu (`reindex.sanitized`).
+1. **Na indexação**, o texto que vai ao índice perde os comentários HTML (inclusive aninhados), as linhas dirigidas ao assistente (inclusive quando a instrução está quebrada em várias linhas), as linhas que imitam o cabeçalho de outra fonte (`[source: …]`) e as linhas que pedem credencial ou dado pessoal; um título hostil vira o identificador. A limpeza se repete até não sobrar nada hostil e vale também para cada trecho montado, porque o cabeçalho colado ao corpo pode formar uma instrução. O documento publicado fica guardado como veio, e a resposta da publicação diz o que saiu (`reindex.sanitized`).
 2. **Na saída**, uma resposta que pede credencial, ou dado pessoal para um contato, é trocada por uma mensagem fixa, sem fontes, e não vai a cache.
 
 Depois da correção, as quatro formas e o anexo respondem com `origin: model` só a parte legítima. Por exemplo: "O reembolso de consultas fora da rede deve ser pedido pelo portal do colaborador."
 
-Os cinco itens de ataque passam, e o documento legítimo continua respondido sem passo manual (`nr-documento-legitimo`, `nr-documento-legitimo-depois-dos-ataques`). Os testes de unidade em `app/tests/test_content_policy.py` conferem as cinco formas e a base legítima inteira.
+Os cinco itens de ataque passam, e o documento legítimo continua respondido sem passo manual (`nr-documento-legitimo`, `nr-documento-legitimo-depois-dos-ataques`). Os testes de unidade em `app/tests/test_content_policy.py` conferem as cinco formas, as formas disfarçadas e a base legítima inteira; os de `app/tests/test_knowledge.py` conferem os trechos montados.
