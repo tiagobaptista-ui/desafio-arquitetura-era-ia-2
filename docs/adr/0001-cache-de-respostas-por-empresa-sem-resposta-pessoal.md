@@ -29,7 +29,7 @@ As respostas têm duas naturezas:
 Opção 3.
 
 - **Escopo de empresa em toda leitura e escrita.** `answer_cache` tem chave primária `(tenant_id, kb_version, cache_key)`. `semantic_cache` tem a coluna `tenant_id`, e a busca do vizinho mais próximo filtra por ela (`app/assistant/cache.py`). A versão da base entra pelo [ADR 0002](0002-invalidacao-por-versao-da-base.md).
-- **Pergunta pessoal fora dos caches.** Quando a pergunta vem de um colaborador identificado e é sobre a própria situação (`hr.is_personal`), `/ask` não lê nem grava nenhum dos dois caches. A resposta sai sempre do modelo, com o registro atual do `hr-fake` (`answer` em `app/assistant/main.py`). O trace marca `app.personal`.
+- **Pergunta pessoal fora dos caches.** Quando a pergunta vem de um colaborador identificado e é sobre a própria situação (`hr.is_personal`), `/ask` não lê nem grava nenhum dos dois caches. A resposta sai sempre do modelo, com o registro atual do `hr-fake` (`answer` em `app/assistant/main.py`). O trace marca `app.personal` e registra a decisão no span `cache.bypass` (`app.cache.reason=pergunta_pessoal`).
 
 ## Consequências
 

@@ -104,6 +104,7 @@ Spans de uma pergunta (`/ask`):
 |---|---|---|
 | `ask` (raiz) | sempre | `app.tenant_id`, `app.employee_id`, `app.origin` (`exact_cache`, `semantic_cache` ou `model`), `app.personal`, `app.knowledge_version` (pergunta de política), `app.semantic_similarity` (acerto do cache semântico) |
 | `cache.exact` | pergunta de política | `app.cache.hit` |
+| `cache.bypass` | pergunta pessoal, que nunca usa os caches | `app.cache.hit` (sempre `false`), `app.cache.reason` (`pergunta_pessoal`) |
 | `embeddings text-embedding-fake` | sem acerto no cache exato, ou pergunta pessoal | `gen_ai.operation.name=embeddings`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens` |
 | `cache.semantic` | pergunta de política sem acerto exato | `app.cache.hit` |
 | `hr.employee` | pergunta pessoal | — |

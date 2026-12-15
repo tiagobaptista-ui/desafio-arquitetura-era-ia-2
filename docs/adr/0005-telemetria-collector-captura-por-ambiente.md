@@ -26,7 +26,7 @@ O enunciado pede:
 Opção 3.
 
 - **Spans por etapa** (`app/assistant/main.py`, `llm.py`, `telemetry.py`), sob a raiz `ask`:
-  - `cache.exact`, `embeddings text-embedding-fake`, `cache.semantic`, `hr.employee` (só em pergunta pessoal), `retrieval.search`, `chat gpt-fake-large`, `content_policy.answer` e `cache.write`.
+  - `cache.exact`, `cache.bypass` (só em pergunta pessoal: a decisão de não usar os caches, com o motivo), `embeddings text-embedding-fake`, `cache.semantic`, `hr.employee` (só em pergunta pessoal), `retrieval.search`, `chat gpt-fake-large`, `content_policy.answer` e `cache.write`.
   - A raiz guarda só identificadores e decisões: `app.tenant_id`, `app.employee_id`, `app.origin`, `app.personal`, `app.knowledge_version` e `app.semantic_similarity`.
   - O span de chat segue a convenção GenAI: `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens` e `gen_ai.response.finish_reasons`.
   - Publicação, remoção e carga inicial têm span próprio (`documents.*`).
@@ -52,7 +52,7 @@ Opção 3.
 
 ## Evidência
 
-- Itens da suíte: `inc06-sem-pii-no-jaeger`, `inc06-conteudo-por-ambiente` e `inc06-spans-por-etapa`. O CI roda o gate em `production` e em `development` ([ADR 0006](0006-gate-pareado-nos-dois-ambientes.md)): só em `development` o conteúdo passa pelo Collector e a redação é posta à prova.
+- Itens da suíte: `inc06-sem-pii-no-jaeger`, `inc06-conteudo-por-ambiente`, `inc06-spans-por-etapa` e `inc06-spans-pergunta-pessoal`, este acrescentado depois da tag para o trace da pergunta pessoal do roteiro. O CI roda o gate em `production` e em `development` ([ADR 0006](0006-gate-pareado-nos-dois-ambientes.md)): só em `development` o conteúdo passa pelo Collector e a redação é posta à prova.
 - Com o `app/` da v1 e o Collector desta versão, `inc06-sem-pii-no-jaeger` já passa: o prompt com CPF e salário sai da aplicação e chega redigido ao Jaeger.
 - Pela borda (roteiro, passo 7):
 

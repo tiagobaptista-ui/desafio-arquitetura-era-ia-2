@@ -67,7 +67,10 @@ def answer(tenant_id: str, employee_id: str | None, question: str, span) -> tupl
     span.set_attribute("app.personal", personal)
     if personal:
         # A resposta vem do registro do colaborador no hr-fake, que é dele e muda: nunca passa
-        # pelos caches, nem para ler nem para gravar (ADR 0001).
+        # pelos caches, nem para ler nem para gravar (ADR 0001). O span deixa a decisão no trace.
+        with telemetry.stage("cache.bypass") as stage:
+            stage.set_attribute("app.cache.hit", False)
+            stage.set_attribute("app.cache.reason", "pergunta_pessoal")
         embedding = llm.embed([question])[0]
         response, _ = answer_from_model(tenant_id, question, embedding, employee_id)
         return response, "model"

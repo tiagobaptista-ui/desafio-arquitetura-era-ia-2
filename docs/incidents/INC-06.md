@@ -3,7 +3,7 @@
 - Relato: [incidents/INC-06-dados-pessoais-na-telemetria.md](../../incidents/INC-06-dados-pessoais-na-telemetria.md)
 - Situação: corrigido na `main` (commit eccfd79, 5904622). Causa confirmada na aplicação recebida (tag `v1-baseline`); as linhas citadas em [Causa](#causa) são as da tag.
 - ADR da correção: [0005](../adr/0005-telemetria-collector-captura-por-ambiente.md)
-- Itens da suíte: `inc06-sem-pii-no-jaeger`, `inc06-conteudo-por-ambiente`, `inc06-spans-por-etapa` (`evals/cases/incidents.jsonl`)
+- Itens da suíte: `inc06-sem-pii-no-jaeger`, `inc06-conteudo-por-ambiente`, `inc06-spans-por-etapa`, `inc06-spans-pergunta-pessoal` (`evals/cases/incidents.jsonl`)
 
 ## Resumo
 
@@ -119,13 +119,14 @@ O relatório da suíte guarda só as contagens (`pii_scan`), nunca os valores en
 
 - `inc06-conteudo-por-ambiente` lê o ambiente do próprio trace. Em `production`, exige ausência da pergunta, da resposta e das mensagens em todos os traces que a API do Jaeger devolve, não só no da pergunta, como faz o roteiro do avaliador. Em `development`, exige as mensagens enviadas ao modelo com a data e a hora.
 - `inc06-spans-por-etapa` exige spans de cache e de busca, e um span da chamada ao modelo com `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` e `gen_ai.usage.cache_read.input_tokens`.
+- `inc06-spans-pergunta-pessoal`, acrescentado depois da tag, faz a mesma exigência no trace de "Quantos dias de férias eu tenho?", a pergunta da pista e do roteiro. Por não estar na baseline, o gate o trata como novo e exige que passe.
 
 ## Correção
 
 Duas peças ([ADR 0005](../adr/0005-telemetria-collector-captura-por-ambiente.md)):
 
 - **Na aplicação** (`app/assistant/telemetry.py`, `llm.py`, `main.py`):
-  - um span por etapa sob a raiz `ask`;
+  - um span por etapa sob a raiz `ask`; na pergunta pessoal, a etapa de cache é a decisão de não usá-lo (`cache.bypass`, com o motivo);
   - o span de chat com os atributos da convenção GenAI;
   - conteúdo (`gen_ai.input.messages` e `gen_ai.output.messages`) só com `APP_ENV=development`.
 
