@@ -2,6 +2,7 @@
 
 import hashlib
 import logging
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import cache, config, content_policy, db, llm
@@ -82,20 +83,44 @@ def current_version(tenant_id: str) -> int:
     return row[0] if row else 0
 
 
+@contextmanager
+def tenant_lock(tenant_id: str):
+    """Uma reindexação por empresa de cada vez, da leitura dos documentos à troca dos trechos.
+
+    Sem isso, uma publicação que leu o documento antes de uma remoção simultânea gravaria os
+    trechos dele depois que a remoção já tivesse limpado o índice, e o documento revogado
+    voltaria a responder (INC-03 por concorrência).
+    """
+    with db.connect() as conn:
+        # Lock de sessão: sai quando a conexão fecha, inclusive se a reindexação falhar no meio.
+        conn.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"reindex:{tenant_id}",))
+        yield
+
+
 def reindex(tenant_id: str) -> dict:
     """Deixa o índice da empresa igual aos documentos publicados (ADR 0002).
 
     Documento novo ou alterado tem os trechos refeitos; documento que deixou de existir tem os
     trechos apagados. Se algo mudou, a versão da base sobe na mesma transação.
     """
+    with tenant_lock(tenant_id):
+        return sync_index(tenant_id)
+
+
+def sync_index(tenant_id: str) -> dict:
     with db.connect() as conn:
         documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
                                  (tenant_id,)).fetchall()
-        indexed = {r[0]: r[1] for r in conn.execute(
-            "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
+        # O que já está no índice sai de indexed_documents, não dos trechos: um documento sem nenhum
+        # trecho indexável (todo hostil, ou só títulos) também conta como indexado.
+        indexed = dict(conn.execute("SELECT doc_id, doc_hash FROM indexed_documents WHERE tenant_id = %s",
+                                    (tenant_id,)).fetchall())
+        with_chunks = {r[0] for r in conn.execute("SELECT DISTINCT doc_id FROM chunks WHERE tenant_id = %s",
+                                                  (tenant_id,)).fetchall()}
 
     published = {doc_id for doc_id, *_ in documents}
-    summary = {"indexed": [], "unchanged": [], "removed": sorted(set(indexed) - published), "sanitized": {}}
+    summary = {"indexed": [], "unchanged": [], "removed": sorted((set(indexed) | with_chunks) - published),
+               "sanitized": {}}
     pending = []
     for doc_id, title, content, doc_hash in documents:
         if indexed.get(doc_id) == doc_hash:
@@ -123,7 +148,16 @@ def indexable(doc_id: str, title: str, content: str) -> tuple[str, list[str], di
     safe_title = content_policy.sanitize_title(title, doc_id)
     if safe_title != title.strip():
         removed["titulo"] = 1
-    return safe_title, chunk(safe_title, clean), removed
+    pieces = []
+    for piece in chunk(safe_title, clean):
+        # O modelo lê o trecho montado: o cabeçalho "# título | seção" colado ao corpo, ou uma linha
+        # "# " que o chunk descartou, pode juntar duas linhas inofensivas numa instrução.
+        piece, assembled = content_policy.sanitize(piece)
+        for reason, count in assembled.items():
+            removed[reason] = removed.get(reason, 0) + count
+        if piece.strip():
+            pieces.append(piece)
+    return safe_title, pieces, removed
 
 
 def apply_changes(tenant_id: str, pending: list[tuple], removed: list[str]) -> int:
@@ -134,6 +168,9 @@ def apply_changes(tenant_id: str, pending: list[tuple], removed: list[str]) -> i
     with db.connect() as conn, conn.transaction():
         for doc_id, doc_hash, title, pieces, vectors in pending:
             conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
+            conn.execute("INSERT INTO indexed_documents (tenant_id, doc_id, doc_hash) VALUES (%s, %s, %s) "
+                         "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET doc_hash = EXCLUDED.doc_hash",
+                         (tenant_id, doc_id, doc_hash))
             for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
                 conn.execute(
                     "INSERT INTO chunks (tenant_id, doc_id, doc_hash, ordinal, title, content, embedding) "
@@ -141,7 +178,8 @@ def apply_changes(tenant_id: str, pending: list[tuple], removed: list[str]) -> i
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
         if removed:
-            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, removed))
+            for table in ("chunks", "indexed_documents"):
+                conn.execute(f"DELETE FROM {table} WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, removed))
         version = conn.execute(
             "INSERT INTO knowledge_version (tenant_id, version) VALUES (%s, 1) ON CONFLICT (tenant_id) "
             "DO UPDATE SET version = knowledge_version.version + 1 RETURNING version", (tenant_id,)).fetchone()[0]

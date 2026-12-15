@@ -28,6 +28,14 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL
 );
 
+-- Hash do conteúdo indexado de cada documento, tenha ele trechos ou não (ADR 0002).
+CREATE TABLE IF NOT EXISTS indexed_documents (
+    tenant_id TEXT NOT NULL,
+    doc_id    TEXT NOT NULL,
+    doc_hash  TEXT NOT NULL,
+    PRIMARY KEY (tenant_id, doc_id)
+);
+
 -- Versão da base de conhecimento de cada empresa: sobe a cada mudança no índice (ADR 0002).
 CREATE TABLE IF NOT EXISTS knowledge_version (
     tenant_id TEXT PRIMARY KEY,

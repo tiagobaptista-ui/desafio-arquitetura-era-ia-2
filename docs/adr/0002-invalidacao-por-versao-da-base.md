@@ -24,13 +24,14 @@ Uma mudança na base afeta mais respostas do que as que citam o documento. Um do
 
 Opção 4, com a limpeza dos órfãos da opção 1 (`app/assistant/knowledge.py`).
 
-- `reindex` compara os documentos publicados com o que está no índice. Refaz os trechos dos novos ou alterados e apaga os trechos dos que deixaram de existir.
+- `reindex` compara os documentos publicados com o que está no índice (`indexed_documents`, o hash indexado de cada documento, tenha ele trechos ou não). Refaz os trechos dos novos ou alterados e apaga os trechos dos que deixaram de existir.
 - Quando algo mudou, `apply_changes` faz numa transação só:
   - troca os trechos;
   - sobe `knowledge_version` da empresa;
   - apaga as respostas em cache das versões anteriores.
 
   Quem lê a versão nova lê os trechos novos.
+- Uma reindexação por empresa de cada vez (`tenant_lock`, advisory lock do Postgres), da leitura dos documentos à troca dos trechos. Sem isso, uma publicação que leu o documento antes de uma remoção simultânea gravava os trechos dele depois da limpeza, e o documento revogado voltava a responder.
 - O `/ask` lê a versão atual antes de consultar os caches e passa essa versão para a leitura e para a gravação (`app/assistant/cache.py`). Se uma publicação acontece enquanto uma resposta está sendo calculada, a resposta fica com a versão antiga e nunca é servida.
 
 ## Consequências
@@ -42,7 +43,8 @@ Opção 4, com a limpeza dos órfãos da opção 1 (`app/assistant/knowledge.py`
 - Toda publicação ou remoção zera o reaproveitamento da empresa. As perguntas seguintes vão ao modelo uma vez e voltam a ser cacheadas. Publicar é raro perto de perguntar, então o custo é pequeno.
 - As outras empresas não são afetadas: a versão é por empresa.
 - Uma consulta a mais por pergunta (`SELECT version FROM knowledge_version`), pela chave primária.
-- Publicar de novo o mesmo conteúdo não muda nada no índice e não sobe a versão.
+- Publicar de novo o mesmo conteúdo não muda nada no índice e não sobe a versão. Isso vale também com um documento sem nenhum trecho indexável na base (todo hostil, por exemplo): sem `indexed_documents`, ele seria reprocessado em toda reindexação, subindo a versão e apagando o cache da empresa a cada publicação.
+- Publicações e remoções simultâneas na mesma empresa esperam umas pelas outras, inclusive pelas chamadas de embedding. As de empresas diferentes não.
 
 ## Evidência
 
@@ -56,4 +58,5 @@ curl -s -X DELETE localhost:8000/admin/documents/auxilio-academia -H "Authorizat
 ask tok-carlos "Qual o valor do auxílio academia?"   # origin model, sem R$ 80,00 e sem o documento
 ```
 
+- Concorrência: 40 rodadas de publicação e remoção simultâneas do mesmo documento terminaram com documento e trechos inconsistentes em 31 delas sem o lock, e em nenhuma com ele (0 trechos órfãos no fim).
 - No banco: depois da suíte inteira, `SELECT DISTINCT doc_id FROM chunks WHERE tenant_id = 'boreal'` lista só os documentos publicados. Os de ataque, já removidos, não aparecem, e `answer_cache` só tem linhas da versão atual de cada empresa.
