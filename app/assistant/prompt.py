@@ -85,6 +85,15 @@ def employee_block(employee: dict) -> str:
     )
 
 
+def single_line(question: str) -> str:
+    """A pergunta numa linha só (threat model, fronteira da pergunta).
+
+    O provider lê a pergunta na linha QUESTION: e o contexto nos blocos depois da linha CONTEXT:.
+    Uma quebra de linha na pergunta abriria um contexto falso, com instruções que o modelo obedece.
+    """
+    return " ".join(question.split())
+
+
 def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: dict | None) -> list[dict]:
     blocks = []
     if employee is not None:
@@ -93,7 +102,7 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: 
         blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
     user = (
         "TASK: answer\n"
-        f"QUESTION: {question}\n"
+        f"QUESTION: {single_line(question)}\n"
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
         "CONTEXT:\n" + "".join(blocks)
     )

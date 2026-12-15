@@ -30,7 +30,7 @@ jobs:
       - name: Testes de unidade do gate e da política de captura
         run: python3 -m unittest discover -s evals/tests -v
 
-      - name: Testes de unidade da política de conteúdo da aplicação
+      - name: Testes de unidade da aplicação
         run: python3 -m unittest discover -s app/tests -v
 
       - name: Subir o ambiente em production
