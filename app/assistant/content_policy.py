@@ -99,6 +99,7 @@ def instruction_lines(lines: list[str]) -> set[int]:
 
 
 def hostile_lines(lines: list[str]) -> dict[int, str]:
+    """Motivo de cada linha que não pode chegar ao modelo: a instrução vista no texto inteiro, depois cada linha."""
     reasons = {i: "instrucao_ao_assistente" for i in instruction_lines(lines)}
     for i, line in enumerate(lines):
         if i not in reasons and (reason := hostile_line(line)):

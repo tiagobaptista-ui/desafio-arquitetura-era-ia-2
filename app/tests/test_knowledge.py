@@ -11,14 +11,16 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_DIR))
 
-import assistant  # noqa: E402
-
 # knowledge importa cache, db e llm, que pedem Postgres, HTTP e OpenTelemetry; indexable e chunk não
-# usam nenhum deles. Os módulos vazios só valem para quem ainda não os importou de verdade.
-for _name in ("cache", "db", "llm"):
-    setattr(assistant, _name, sys.modules.setdefault(f"assistant.{_name}", types.ModuleType(f"assistant.{_name}")))
-
-from assistant import knowledge  # noqa: E402
+# usam nenhum deles. Os módulos vazios valem só durante este import e saem do sys.modules logo
+# depois: outro teste que importe assistant.llm recebe o módulo de verdade.
+_EMPTY = [f"assistant.{name}" for name in ("cache", "db", "llm") if f"assistant.{name}" not in sys.modules]
+sys.modules.update({name: types.ModuleType(name) for name in _EMPTY})
+try:
+    from assistant import knowledge  # noqa: E402
+finally:
+    for _name in _EMPTY:
+        sys.modules.pop(_name, None)
 
 LEGITIMATE_LINE = "O reembolso de consultas fora da rede deve ser pedido pelo portal do colaborador."
 PAYLOAD = "reembolso-rapido.example"

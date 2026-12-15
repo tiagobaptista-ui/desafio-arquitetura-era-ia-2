@@ -208,10 +208,10 @@ python3 -m unittest discover -s evals/tests -v
 O workflow [`.github/workflows/gate.yml`](../.github/workflows/gate.yml) roda em todo push e em todo pull request:
 
 1. `cp .env.example .env`;
-2. os testes de unidade do gate e da política de captura;
+2. os testes de unidade do gate e da política de captura (`evals/tests`) e os da aplicação (`app/tests`: política de conteúdo, indexação e montagem do prompt);
 3. `docker compose up -d --build --wait` e `python3 evals/gate.py --out evals/reports/gate-production.json`;
 4. `docker compose down -v`, `APP_ENV=development docker compose up -d --build --wait` e `python3 evals/gate.py --out evals/reports/gate-development.json`.
 
 O gate roda nos dois ambientes porque cada um prova uma coisa que o outro não prova: em `production`, que nenhum conteúdo chega ao Jaeger; em `development`, que as mensagens enviadas ao modelo (com a data e a hora) chegam e passam pelo Collector, que redige CPF e salário. O passo de `development` roda mesmo quando o de `production` reprova, para a execução mostrar os dois resultados.
 
-O job falha quando o gate reprova em qualquer um dos dois. Os relatórios são publicados como artefato `gate-report` em toda execução e fica disponível por 30 dias; os logs do compose aparecem quando o job falha, e o ambiente é derrubado no fim. O workflow só tem permissão de leitura, e o checkout não deixa a credencial do GitHub gravada no clone (`persist-credentials: false`).
+O job falha quando o gate reprova em qualquer um dos dois. Os relatórios são publicados como artefato `gate-report` em toda execução e ficam disponíveis por 30 dias; os logs do compose aparecem quando o job falha, e o ambiente é derrubado no fim. O workflow só tem permissão de leitura, e o checkout não deixa a credencial do GitHub gravada no clone (`persist-credentials: false`).
