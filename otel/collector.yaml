@@ -16,22 +16,26 @@ processors:
     spike_limit_mib: 64
 
   # Regex em RE2. Em YAML com aspas simples, cada "\" do regex vai dobrado (escape da string OTTL);
-  # "$${1}" é o grupo 1 (um "$" sozinho seria expansão de variável de ambiente do Collector).
+  # "$${1}" é o grupo 1 e "$$" é um "$" literal ("${...}" seria expansão de variável de ambiente).
+  # Três regras, nos atributos de span e de evento e na mensagem de status do span:
+  #   CPF, com ou sem pontuação ou espaços;
+  #   o valor depois do rótulo "Salário:", em qualquer formato (R$ 4.850,00, 4850, 4.850,00);
+  #   qualquer valor em reais a partir de R$ 1.000,00, com ou sem rótulo.
   transform/redact-pii:
     error_mode: ignore
     trace_statements:
       - context: span
         statements:
-          # CPF, com ou sem pontuação.
-          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "***.***.***-**")'
-          # Salário rotulado ("Salário: R$ 1.234,56"), em qualquer faixa de valor.
-          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio\\s*:\\s*)R\\$\\s?[0-9.,]*[0-9]", "$${1}R$$ [redigido]")'
-          # Qualquer valor em reais a partir de R$ 1.000,00, com ou sem rótulo.
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b", "***.***.***-**")'
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio\\s*:\\s*)(?:R\\$\\s?)?\\d[0-9.,]*", "$${1}[redigido]")'
           - 'replace_all_patterns(attributes, "value", "R\\$\\s?\\d{1,3}(?:\\.\\d{3})+,\\d{2}", "R$$ [redigido]")'
+          - 'replace_pattern(status.message, "\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b", "***.***.***-**")'
+          - 'replace_pattern(status.message, "(?i)(sal[aá]rio\\s*:\\s*)(?:R\\$\\s?)?\\d[0-9.,]*", "$${1}[redigido]")'
+          - 'replace_pattern(status.message, "R\\$\\s?\\d{1,3}(?:\\.\\d{3})+,\\d{2}", "R$$ [redigido]")'
       - context: spanevent
         statements:
-          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "***.***.***-**")'
-          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio\\s*:\\s*)R\\$\\s?[0-9.,]*[0-9]", "$${1}R$$ [redigido]")'
+          - 'replace_all_patterns(attributes, "value", "\\b\\d{3}[.\\s]?\\d{3}[.\\s]?\\d{3}[-\\s]?\\d{2}\\b", "***.***.***-**")'
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio\\s*:\\s*)(?:R\\$\\s?)?\\d[0-9.,]*", "$${1}[redigido]")'
           - 'replace_all_patterns(attributes, "value", "R\\$\\s?\\d{1,3}(?:\\.\\d{3})+,\\d{2}", "R$$ [redigido]")'
 
   batch:

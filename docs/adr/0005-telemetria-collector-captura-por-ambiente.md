@@ -34,10 +34,10 @@ Opção 3.
   - Em `development`, o span de chat recebe `gen_ai.input.messages` (system e user) e `gen_ai.output.messages`, no formato JSON da convenção.
   - Em qualquer outro valor, nenhum conteúdo: nem pergunta, nem mensagens, nem resposta.
 - **Collector no meio** (`otel/collector.yaml`, serviço `otel-collector` no compose). A aplicação exporta só para ele, por OTLP/HTTP. Só ele exporta para o Jaeger, e nenhum dos dois expõe porta OTLP no host.
-- **Redação no Collector.** O processador `transform/redact-pii` redige CPF e salário nos atributos de span e de evento, em qualquer ambiente, antes do Jaeger. Três regras:
-  - CPF, com ou sem pontuação, vira `***.***.***-**`;
-  - "Salário: R$ …" vira `Salário: R$ [redigido]`;
-  - qualquer valor a partir de R$ 1.000,00 vira `R$ [redigido]`.
+- **Redação no Collector.** O processador `transform/redact-pii` redige CPF e salário nos atributos de span e de evento e na mensagem de status do span, em qualquer ambiente, antes do Jaeger. Três regras:
+  - CPF, com ou sem pontuação ou espaços, vira `***.***.***-**`;
+  - o valor depois do rótulo "Salário:", em qualquer formato (`R$ 4.850,00`, `4850`, `4.850,00`), vira `Salário: [redigido]`;
+  - qualquer valor em reais a partir de R$ 1.000,00, com ou sem rótulo, vira `R$ [redigido]`.
 
 ## Consequências
 
@@ -46,6 +46,7 @@ Opção 3.
   - em `development` mostra as mensagens enviadas ao modelo, com a data e a hora, e sem CPF nem salário;
   - o trace mostra de onde veio cada resposta e quanto do prompt foi lido do cache do provider.
 - A redação por padrão tem um custo: em `development`, um valor de política a partir de R$ 1.000,00 nos trechos também aparece como `[redigido]`. Os valores dos documentos atuais estão abaixo disso.
+- A redação cobre atributos de span e de evento e a mensagem de status. Não cobre o nome do span, os atributos de recurso nem atributos do tipo lista, e uma regra que falha deixa o atributo como veio (`error_mode: ignore`). Hoje nenhum deles recebe conteúdo: o nome do span é fixo e os atributos de recurso são serviço e ambiente.
 - O que passa a ser operado: um serviço a mais, sem healthcheck próprio porque a imagem não tem shell. Se a configuração tiver erro, o contêiner sai e o `docker compose up --wait` falha com a mensagem em `docker compose logs otel-collector`.
 - `app.employee_id` continua na raiz. É um identificador interno, não CPF, e é o que permite investigar um caso como o do INC-02.
 
@@ -60,7 +61,9 @@ curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -
 docker compose down -v && APP_ENV=development docker compose up -d --build --wait
 ask tok-carlos "Quantos dias de férias eu tenho?"
 # no Jaeger, o span "chat gpt-fake-large" traz gen_ai.input.messages com a mensagem system terminando em
-# "Data e hora atual: <agora>" e a mensagem user com "CPF: ***.***.***-**" e "Salário: R$ [redigido]"
+# "Data e hora atual: <agora>" e a mensagem user com "CPF: ***.***.***-**" e "Salário: [redigido]"
 ```
+
+Com o salário do `hr-fake` trocado para um número sem formato (`PATCH` com `"salary": <número>`) e um CPF com espaços na pergunta, a configuração anterior deixava os dois chegarem ao Jaeger (3 e 1 ocorrências). A atual não deixa (0 e 0).
 
 Numa execução do gate em `development`, os 63 traces da API do Jaeger tinham 37 spans com mensagens, nenhum CPF, nenhum salário e 10 máscaras de cada.
