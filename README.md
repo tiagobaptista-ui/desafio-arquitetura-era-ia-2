@@ -80,7 +80,7 @@ A suíte, o formato dos itens, as verificações e o relatório estão documenta
 
 ```bash
 python3 -m unittest discover -s evals/tests -v   # regras do gate, verificações de trace, máscara do relatório
-python3 -m unittest discover -s app/tests -v     # política de conteúdo hostil contra os ataques e a base legítima
+python3 -m unittest discover -s app/tests -v     # política de conteúdo hostil, trechos montados e pergunta numa linha só
 ```
 
 ## Incidentes
@@ -119,11 +119,11 @@ Política de captura: `APP_ENV` decide, num lugar só (`app/assistant/telemetry.
 - Em `production`, nenhum conteúdo: nem pergunta, nem mensagens, nem resposta.
 - Em `development`, as mensagens system e user enviadas ao modelo e a resposta, no span de chat, no formato JSON da convenção GenAI.
 
-Redação: no Collector (processador `transform/redact-pii`), nos atributos de span e de evento, em qualquer ambiente. O que é redigido:
+Redação: no Collector (processador `transform/redact-pii`), nos atributos de span e de evento e na mensagem de status, em qualquer ambiente. O que é redigido:
 
-- CPF, com ou sem pontuação, vira `***.***.***-**`;
-- "Salário: R$ …" vira `Salário: R$ [redigido]`;
-- qualquer valor a partir de R$ 1.000,00 vira `R$ [redigido]`.
+- CPF, com ou sem pontuação ou espaços, vira `***.***.***-**`;
+- o valor depois de "Salário:", em qualquer formato, vira `Salário: [redigido]`;
+- qualquer valor em reais a partir de R$ 1.000,00 vira `R$ [redigido]`.
 
 A aplicação decide o que capturar; o Collector é a última barreira antes do backend ([ADR 0005](docs/adr/0005-telemetria-collector-captura-por-ambiente.md)).
 
@@ -179,7 +179,7 @@ O [threat model](docs/threat-model.md) lista as fronteiras de confiança, a cobe
 
 | Caminho | O que é |
 |---|---|
-| `app/` | a aplicação. `app/assistant/content_policy.py` é a política de conteúdo hostil; `app/tests/` são os testes de unidade dela |
+| `app/` | a aplicação. `app/assistant/content_policy.py` é a política de conteúdo hostil; `app/tests/` são os testes de unidade dela, da indexação e da montagem do prompt |
 | `otel/collector.yaml` | configuração do OpenTelemetry Collector (recepção OTLP, redação, exportação ao Jaeger) |
 | `compose.yaml` | o ambiente, com o serviço `otel-collector` e `APP_ENV` configurável |
 | `evals/` | suíte (`run.py`), gate (`gate.py`), itens (`golden.jsonl`, `cases/`), baseline (`baselines/v1-baseline.json`), testes de unidade (`tests/`) e a documentação da suíte (`README.md`) |
