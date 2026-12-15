@@ -160,7 +160,7 @@ O job falha se qualquer um reprovar, e os relatórios ficam como artefato `gate-
 
 Execuções do workflow:
 
-- aprovada na `main`: [execução 49550416478](https://github.com/tiagobaptista-ui/desafio-arquitetura-era-ia-2/actions/runs/49550416478), no commit `1343b55`. Os testes de unidade passam e o gate aprova os 32 itens em `production` e em `development`;
+- aprovada na `main`: [execução 49557711781](https://github.com/tiagobaptista-ui/desafio-arquitetura-era-ia-2/actions/runs/49557711781), no commit `4b26785`. Os testes de unidade passam e o gate aprova os 33 itens em `production` e em `development`;
 - reprovada: [execução 49550544602](https://github.com/tiagobaptista-ui/desafio-arquitetura-era-ia-2/actions/runs/49550544602), do [PR #1](https://github.com/tiagobaptista-ui/desafio-arquitetura-era-ia-2/pull/1), que tira de propósito o filtro de empresa dos dois caches (a causa do INC-01) e não é mergeado. Os testes de unidade passam e o gate reprova nos dois ambientes pelos três itens do INC-01 (`inc01-vr-boreal-semantico`, `inc01-vr-boreal-exato`, `inc01-va-estrela-exato`), pela regra incidente.
 
 ## Mapa de decisões
