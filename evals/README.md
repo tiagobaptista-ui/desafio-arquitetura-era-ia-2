@@ -180,7 +180,7 @@ FAIL    inc01-vr-boreal-semantico (INC-01)             baseline: FAIL  agora: FA
         motivo: a resposta contém "R$ 35,00"
         motivo: a resposta cita o documento "vale-refeicao"
 ...
-gate: REPROVADO (18 itens; incidente: 18)
+gate: REPROVADO (18 itens; incidente: 18, novo: 1)
 ```
 
 O relatório da execução, no mesmo formato descrito em [Relatório](#relatório), ganha a seção `gate`:
@@ -192,10 +192,10 @@ O relatório da execução, no mesmo formato descrito em [Relatório](#relatóri
 
 Resultados de referência, sempre a partir de um ambiente limpo:
 
-- na `main`, o gate aprova os 32 itens, em `production` e em `development`;
-- na aplicação recebida inteira (tag `v1-baseline`), reprova com os 18 itens de incidente e ataque;
-- com o `app/` da v1 sobre o `compose.yaml` e o `otel/` da `main` (roteiro do avaliador, passo 8), reprova com 17: `inc06-sem-pii-no-jaeger` passa, porque a redação no Collector vale para o que a aplicação da v1 manda;
-- com o `app` parado, reprova com os 32 itens pela regra avaliador, e o motivo de cada um é o preflight.
+- na `main`, o gate aprova os 33 itens, em `production` e em `development`;
+- na aplicação recebida inteira (`app/` e `compose.yaml` da tag `v1-baseline`), reprova com 19: os 18 itens de incidente e ataque da baseline e `inc06-spans-pergunta-pessoal`, que é novo;
+- com o `app/` da v1 sobre o `compose.yaml` e o `otel/` da `main` (roteiro do avaliador, passo 8), reprova com 18: `inc06-sem-pii-no-jaeger` passa, porque a redação no Collector vale para o que a aplicação da v1 manda;
+- com o `app` parado, reprova com os 33 itens pela regra avaliador, e o motivo de cada um é o preflight.
 
 As regras têm testes de unidade com relatórios sintéticos, sem rede nem Docker. Assim o caminho "aprovado" tem prova antes de existir uma versão corrigida. A política de captura de conteúdo por ambiente (`jaeger_content_policy`) e a verificação de spans por etapa (`jaeger_stage_spans`) também têm testes, com traces sintéticos, porque na aplicação recebida elas só falham:
 

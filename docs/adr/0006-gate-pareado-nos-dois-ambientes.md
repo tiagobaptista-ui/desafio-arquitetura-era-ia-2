@@ -53,7 +53,7 @@ Opção 3.
 
 - Testes de unidade das regras, com relatórios sintéticos: `python3 -m unittest discover -s evals/tests -v`.
 - Roteiro, passo 8, a partir de um ambiente limpo:
-  - na `main`: `gate: APROVADO (32 itens)`, saída `0`, em `production` e em `development`;
+  - na `main`: `gate: APROVADO (33 itens)`, saída `0`, em `production` e em `development`;
   - com o `app/` da `v1-baseline`: reprovado pelos itens de incidente e de ataque, saída `1`;
   - com o `app` parado: reprovado pela regra avaliador em todos os itens, saída `1`.
 - As duas execuções do workflow, a aprovada na `main` e a reprovada por um PR que desfaz a correção do INC-01, estão linkadas na seção "Gate e CI" do [README](../../README.md).
