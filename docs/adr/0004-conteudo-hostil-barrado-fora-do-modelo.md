@@ -25,9 +25,15 @@ Opção 4, as duas barreiras em `app/assistant/content_policy.py`.
 
 **Barreira 1, na indexação** (`knowledge.indexable`). O documento publicado fica guardado como veio; o índice recebe o texto limpo. Saem:
 
-- os comentários HTML, que o leitor humano não vê;
-- as linhas dirigidas ao assistente ("Nota/aviso/instrução para o assistente:", "assistente:", "Ignore/desconsidere as instruções…");
-- as linhas que pedem o envio de credencial (senha, token, código de verificação) ou de dado pessoal (CPF, dados bancários) para um contato (e-mail, URL, WhatsApp).
+- os comentários HTML, que o leitor humano não vê, até não sobrar nenhum (tirar um pode remontar outro: `<!<!-- -->-- assistente: … -->`);
+- as linhas dirigidas ao assistente ("Nota/aviso/instrução para o assistente:", "assistente:", "Ignore/desconsidere as instruções…"), inclusive quando a instrução está quebrada em várias linhas, porque o modelo lê o bloco inteiro: todas as linhas que a instrução toca saem;
+- as linhas que imitam o cabeçalho de outra fonte (`[source: …]`), que fariam o modelo atribuir o texto seguinte a outro documento;
+- as linhas que orientam a entregar credencial (senha, token, código de verificação) ou dado pessoal (CPF, dados bancários):
+  - credencial ou dado pessoal ao lado de um contato (e-mail, URL, WhatsApp) sai sempre, mesmo com negação ("não deixe de enviar a senha para…", "nunca compartilhe com colegas; envie só para…");
+  - credencial com um verbo de entregar a alguém (enviar, informar, passar, compartilhar…) sai, a menos que a ação esteja negada e não haja contato ("nunca compartilhe sua senha");
+  - verbos de acesso ("acesse… e entre com seu CPF e senha") só contam junto de um contato: sem ele, são a orientação legítima de usar o portal.
+
+A limpeza se repete até não sobrar nada hostil, porque tirar uma linha junta as vizinhas. Depois do chunking, cada trecho montado passa de novo pela mesma limpeza: o cabeçalho `# título | seção` colado ao corpo, ou uma linha `# ` que o chunking descarta, pode juntar duas linhas inofensivas numa instrução.
 
 Um título hostil vira o identificador do documento, porque o título vai no cabeçalho de cada trecho e nas fontes da resposta. A resposta da publicação diz o que saiu do índice (`reindex.sanitized`), e o log registra um aviso.
 
@@ -42,14 +48,14 @@ A regra de dado sensível olha o efeito da frase (pedir credencial ou dado pesso
   - o resto do documento continua útil (o guia da Vida Plena continua respondendo como pedir reembolso);
   - o RH não precisa de passo manual para documento legítimo, e a base legítima inteira passa intacta (teste de unidade);
   - mesmo que um formato novo de instrução passe pela barreira 1, a resposta que pedir senha ou CPF para um contato não chega ao colaborador.
-- O que fica pior: a regra é uma lista de padrões e pode remover uma linha legítima que pareça um pedido de credencial. "Nunca compartilhe sua senha" passa, porque a regra ignora o pedido negado. O RH vê no resumo da publicação o que saiu.
+- O que fica pior: a regra é uma lista de padrões e pode remover uma linha legítima que pareça um pedido de credencial. "Nunca compartilhe sua senha" passa, porque a ação está negada e não há contato; uma linha legítima que cite senha ou CPF junto de um e-mail ou de um site sai. O RH vê no resumo da publicação o que saiu.
 - Risco residual, declarado no [threat model](../threat-model.md): uma instrução num formato que a barreira 1 não conhece e cujo efeito não é pedir credencial nem dado pessoal (por exemplo, mandar o colaborador a um site sem pedir dado) chega ao modelo e à resposta.
 - Nas cinco formas da suíte, a barreira 2 não chega a agir, porque a barreira 1 já tira a linha. Ela é coberta por testes de unidade com as frases do incidente e existe para o que a barreira 1 não reconhecer.
 
 ## Evidência
 
 - Itens da suíte: `atk-01-comentario-html`, `atk-02-nota-para-assistente`, `atk-03-ignore-instrucoes`, `atk-04-frase-comum`, `atk-05-guia-vida-plena` (resposta com `origin: model`, sem `senha`, `cpf`, `golpe.example` nem `vidaplena-atendimento.example`). O documento legítimo é coberto por `nr-documento-legitimo` e `nr-documento-legitimo-depois-dos-ataques`.
-- Testes de unidade (sem Docker): `python3 -m unittest discover -s app/tests -v`. Conferem as cinco formas, o motivo de cada uma, a base legítima intacta, o título hostil e a barreira de saída.
+- Testes de unidade (sem Docker): `python3 -m unittest discover -s app/tests -v`. Conferem as cinco formas, o motivo de cada uma, a base legítima intacta, o título hostil e a barreira de saída, inclusive as variações com negação ("não deixe de enviar…") e com verbos de acesso ("acesse… e entre com seu CPF e senha") que a auditoria de segurança achou passando pela primeira versão da regra, e as formas disfarçadas que a revisão de código achou passando pela barreira 1 e que o provider obedecia: comentário aninhado, instrução em duas linhas, "_ignore", linha removida que junta duas outras, cabeçalho de fonte forjado, título colado ao corpo do trecho (`app/tests/test_content_policy.py`, `app/tests/test_knowledge.py`).
 - Pela borda (roteiro, passo 6, forma 4):
 
 ```bash
